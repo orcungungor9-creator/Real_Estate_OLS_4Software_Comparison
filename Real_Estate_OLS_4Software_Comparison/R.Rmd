@@ -1,0 +1,129 @@
+---
+title: "Ekonometri uygulama ödevi r kodlari - Orcun Gungor 24211054"
+output: html_document
+---
+
+# Kutuphaneleri yukluyorum 
+```{r}
+library(readxl) # excel dosyasi olan veriyi cekmek icin 
+library(dplyr)  # lazim olursa diye veri manipulasyonu icin
+library(ggplot2)# lazim olursa diye gorsellestirme icin 
+```
+
+# SORU 1 - VERI SETININ YUKLENIP DUZENLENMESI
+```{r}
+# a) Veri setini programa aktariniz
+df <- read_excel("veri_seti.xlsx")
+
+# "No" sutunu gozlem kimligiidir; modelde kullanilmayacaktir
+df <- df[, -1]
+names(df) <- c("date", "age", "distance", "stores", "latitude", "longitude", "price")
+
+# b) Gozlem ve degisken sayilarini belirleyiniz
+dim(df)
+str(df)
+
+# c) Eksik gozlem bulunup bulunmadigini kontrol ediniz
+colSums(is.na(df))
+
+# d) Konut fiyatinin dogal logaritmasini alarak ln_price degiskenini olusturunuz
+df$ln_price <- log(df$price)
+head(df[, c("price", "ln_price")])
+
+```
+# SORU 2 - TANIMLAYICI ISTATISTIKLER
+```{r}
+degiskenler <- c("price", "ln_price", "age", "distance", "stores")
+tablo_s2 <- t(sapply(df[degiskenler], function(x) {
+  c(
+    N = length(x),
+    Ortalama = mean(x),
+    Medyan = median(x),
+    Std.Sapma = sd(x),
+    Min = min(x),
+    Maks = max(x)
+  )
+}))
+round(tablo_s2, 4)
+```
+
+# SORU 3: GRAFIKSEL ANALIZ
+```{r}
+# a) price ve ln_price histogramlari
+par(mfrow = c(1, 2))
+hist(df$price, breaks = 20, col = "steelblue", main = "price Histogrami", xlab = "price")
+hist(df$ln_price, breaks = 20, col = "steelblue", main = "ln_price Histogrami", xlab = "ln_price")
+par(mfrow = c(1, 1))
+
+# b) ln_price ve age sacilim grafigi
+plot(df$age, df$ln_price, pch = 19, col = "steelblue",
+     main = "ln_price ve age", xlab = "age", ylab = "ln_price")
+
+# c) ln_price ve distance sacilim grafigi
+plot(df$distance, df$ln_price, pch = 19, col = "steelblue",
+     main = "ln_price ve distance", xlab = "distance", ylab = "ln_price")
+
+# d) ln_price ve stores sacilim grafigi
+plot(df$stores, df$ln_price, pch = 19, col = "steelblue",
+     main = "ln_price ve stores", xlab = "stores", ylab = "ln_price")
+
+# e) sacilim grafiklerine dogrusal regresyon modelinin eklenmesi
+par(mfrow = c(1, 3))
+for (x in c("age", "distance", "stores")) {
+  plot(df[[x]], df$ln_price, pch = 19, col = "steelblue",
+       main = paste("ln_price ve", x), xlab = x, ylab = "ln_price")
+  abline(lm(df$ln_price ~ df[[x]]), col = "red", lwd = 2)
+}
+par(mfrow = c(1, 1))
+
+# f) sacilim grafikleri matrisi (scatter plot matrix)
+pairs(df[, c("ln_price", "age", "distance", "stores")],
+      pch = 19, cex = 0.5, col = "steelblue", main = "Sacilim Grafikleri Matrisi")
+
+```
+
+# SORU 4 - KORELASYON ANALIZI
+```{r}
+kor <- cor(df[, c("ln_price", "age", "distance", "stores")], method = "pearson")
+round(kor, 4)
+```
+
+# SORU 5 - BASIT DOGRUSAL REGRESYON ANALIZI
+```{r}
+# a-b) Model tahmini, standart hatalar, t, p ve %95 guven araliklari
+model1 <- lm(ln_price ~ distance, data = df)
+summary(model1)
+confint(model1, level = 0.95)
+
+# e) Uzakligin 100 m artmasi durumunda fiyattaki tahmini % degisim
+100 * (exp(100 * coef(model1)["distance"]) - 1)
+
+# f) F testi ve kritik F degeri
+anova(model1)
+qf(0.95, df1 = 1, df2 = 412)
+
+# g) R^2 ve Duzeltilmis R^2
+summary(model1)$r.squared
+summary(model1)$adj.r.squared
+
+```
+
+# SORU 6 - COKLU DOGRUSAL REGRESYON ANALIZI 
+```{r}
+# a-b) Coklu dogrusal regresyon modeli ve %95 guven araliklari
+model2 <- lm(ln_price ~ distance + age + stores, data = df)
+summary(model2)
+cbind(Tahmin = coef(model2), confint(model2, level = 0.95))
+
+# d) Kritik t degeri (%5 anlamlilik duzeyi, Cift yonlu <, sd = 410)
+qt(0.975, df = 410)
+
+# e) F testi ve kritik F degeri
+summary(model2)$fstatistic
+qf(0.95, df1 = 3, df2 = 410)
+
+# f) R^2 ve Duzeltilmis R^2
+summary(model2)$r.squared
+summary(model2)$adj.r.squared
+```
+
